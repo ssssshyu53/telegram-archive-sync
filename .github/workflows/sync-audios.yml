@@ -1,0 +1,79 @@
+name: Sync Telegram Audios to Archive.org
+
+on:
+  schedule:
+    # Runs every 30 minutes (48 runs/day = ~1,440 min/mo, safely under 2,000 min GitHub Free Private limit)
+    - cron: "0,30 * * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Sync mode: auto (newest + backfill), latest (new only), backfill (history only)"
+        required: true
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - latest
+          - backfill
+      max_audios_per_channel:
+        description: "Maximum audio files to upload per channel in this run"
+        required: false
+        default: "35"
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: telegram-archive-sync-state
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip && pip install -r requirements.txt
+
+      - name: Run Telegram -> Archive.org sync worker
+        env:
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+          TG_SESSION_STRING: ${{ secrets.TG_SESSION_STRING }}
+          ARCHIVE_ACCESS_KEY: ${{ secrets.ARCHIVE_ACCESS_KEY }}
+          ARCHIVE_SECRET_KEY: ${{ secrets.ARCHIVE_SECRET_KEY }}
+          SYNC_MODE: ${{ github.event.inputs.mode || 'auto' }}
+          MAX_AUDIOS_PER_CHANNEL: ${{ github.event.inputs.max_audios_per_channel || '35' }}
+          MAX_RUNTIME_SECONDS: "1200"
+        run: |
+          if [ -z "$TG_SESSION_STRING" ]; then
+            echo "⚠️ TG_SESSION_STRING secret is not configured yet. Add it in Repo Settings -> Secrets -> Actions to start syncing."
+            exit 0
+          fi
+          python -m src.sync_worker
+
+      - name: Persist sync state & catalog index
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add state/ catalog/
+          if git diff --staged --quiet; then
+            echo "No state/catalog changes to commit."
+            exit 0
+          fi
+          git commit -m "chore(sync): update archive catalog and sync cursors [skip ci]"
+          git pull --rebase origin "${{ github.ref_name }}" || true
+          git push origin "HEAD:${{ github.ref_name }}"

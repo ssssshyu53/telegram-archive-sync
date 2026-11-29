@@ -1,0 +1,26 @@
+# Secrets & Sessions (NEVER COMMIT)
+.env
+.env.*
+!.env.example
+*.session
+*.session-journal
+*.key
+*.pem
+
+# Python & Virtual Environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# Temp Media & Logs
+tmp/
+*.tmp
+*.mp3
+*.m4a
+*.ogg
+*.opus
+*.wav
+*.log

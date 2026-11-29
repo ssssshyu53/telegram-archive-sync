@@ -1,0 +1,18 @@
+[
+  {
+    "username": "alsherbeni",
+    "bucket_prefix": "alsherbeni_audios",
+    "creator": "الشيخ إبراهيم الشربيني",
+    "subject": "الشيخ إبراهيم الشربيني; دروس علمية; صوتيات إسلامية",
+    "description": "أرشيف الصوتيات والدروس العلمية من القناة الرسمية لفضيلة الشيخ إبراهيم الشربيني على تليجرام.",
+    "enabled": true
+  },
+  {
+    "username": "alrabani",
+    "bucket_prefix": "alrabani_audios",
+    "creator": "قناة الرباني",
+    "subject": "قناة الرباني; دروس علمية; صوتيات إسلامية",
+    "description": "أرشيف الصوتيات والدروس العلمية من قناة الرباني الرسمية على تليجرام.",
+    "enabled": true
+  }
+]
