@@ -1,3 +1,18 @@
 {
-  "channels": {}
+  "channels": {
+    "alsherbeni": {
+      "latest_msg_id": 51702,
+      "backfill_last_id": 140,
+      "backfill_done": false,
+      "total_archived": 10,
+      "last_run_uploaded": 10
+    },
+    "alrabani": {
+      "latest_msg_id": 5026,
+      "backfill_last_id": 0,
+      "backfill_done": false,
+      "total_archived": 7,
+      "last_run_uploaded": 7
+    }
+  }
 }
