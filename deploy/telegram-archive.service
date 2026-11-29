@@ -1,0 +1,15 @@
+[Unit]
+Description=Telegram to Archive.org 24/7 Unified Series Archiver
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/telegram-archive-sync
+EnvironmentFile=/opt/telegram-archive-sync/.env
+ExecStart=/opt/telegram-archive-sync/.venv/bin/python -m src.daemon_worker
+Restart=always
+RestartSec=15
+
+[Install]
+WantedBy=multi-user.target

@@ -1,30 +1,26 @@
-# Telegram-to-Archive.org Cloud Audio Archiver
+# Telegram-to-Archive.org Unified Series Cloud Archiver
 
-Zero-local-bandwidth automated archiving system running 100% on **GitHub Actions** using **Telethon (MTProto)** and **Archive.org S3 API** for `@alsherbeni` and `@alrabani`.
+Zero-local-bandwidth automated archiving system using **Telethon (MTProto)** and **Archive.org S3 + Metadata Write API** for `@alsherbeni` and `@alrabani`.
 
 ```mermaid
 flowchart LR
-    TG["Telegram Channels<br/>(@alsherbeni / @alrabani)"] -->|MTProto up to 2GB| GH["GitHub Actions Runner<br/>(Every 30 min / Manual)"]
-    GH -->|Streaming PUT S3 API| IA["Archive.org Buckets<br/>(Monthly YYYY_MM Shards)"]
-    GH -->|Commit JSON cursors| REPO["Private GitHub Repo<br/>(state/ & catalog/)"]
+    TG["Telegram Channels<br/>(@alsherbeni / @alrabani)"] -->|MTProto Video + Audio + Books| RUNNER["Cloud Runner / 24x7 Daemon<br/>(src.daemon_worker or src.sync_worker)"]
+    RUNNER -->|Grouped by Series| IA["Archive.org Unified Series Item<br/>(videos/ + audios/ + books/)"]
+    RUNNER -->|UTF-8 JSON Patch| META["Archive.org Metadata API<br/>(Clean Arabic Index)"]
+    RUNNER -->|Commit cursors & tree| REPO["GitHub Repo<br/>(state/ & catalog/*_series.json)"]
 ```
 
 ## Key Features
-- **Zero User Internet Usage:** Runs completely inside GitHub Actions runners (`ubuntu-latest`); only one initial `TG_SESSION_STRING` generation is needed.
-- **No 20 MB Bot Limit:** Uses Telegram MTProto directly via Telethon (`StringSession`), supporting large audio lessons up to **2 GB**.
-- **No Channel Membership/Admin Required:** Works with any public channel without needing bot admin access.
-- **Resumable Hybrid Sync:** Checks newest posts first on every run, while progressively backfilling full channel history (`reverse=True`) across batches without timing out.
-- **Clean Archive.org Sharding:** Automatically organizes audio files into monthly items (`{bucket_prefix}_{YYYY}_{MM}`) and checks item metadata + `catalog/*.json` to prevent duplicate uploads.
+- **Unified Series Grouping:** Videos (`videos/`), audios (`audios/`), and books/PDFs (`books/`) belonging to the same topic, album (`grouped_id`), reply thread (`reply_to_msg_id`), hashtag, or channel regex rule (`channels.json`) are archived inside **one unified Archive.org Series item**.
+- **Clean UTF-8 Arabic Metadata:** Uses both `uri(...)` S3 headers and Archive.org Metadata Write API (`POST /metadata/{id}`) so Arabic titles, creators, subjects, and series file indexes render properly without percent-encoding glitches.
+- **24/7 Cloud Operation:**
+  - **Real-time 24/7 Daemon (`python -m src.daemon_worker`):** Listens continuously via Telethon `NewMessage` events + concurrent historical backfill, bundled with `Dockerfile`, `docker-compose.yml`, `deploy/telegram-archive.service`, and a built-in `/health` endpoint on `$PORT`.
+  - **GitHub Actions Scheduled Worker (`python -m src.sync_worker`):** Runs every 30 minutes (`cron: "0,30 * * * *"`) and on manual `workflow_dispatch`.
+- **No 20 MB Bot Limit:** Direct MTProto downloads up to **2 GB** per file.
 
-## Quick Setup
-1. Verify repository secrets in **Settings → Secrets and variables → Actions**:
-   - `TG_API_ID`
-   - `TG_API_HASH`
-   - `TG_SESSION_STRING`
-   - `ARCHIVE_ACCESS_KEY`
-   - `ARCHIVE_SECRET_KEY`
-2. Configure target channels in `channels.json`.
-3. Trigger **Actions → Sync Telegram Audios to Archive.org → Run workflow**, or let the 30-minute schedule run automatically.
-
-## Security Policy
-All credentials are injected exclusively via GitHub Actions Secrets (`${{ secrets.* }}`) or local `.env` (gitignored). Never commit `.env` or `.session` files.
+## Environment Variables / Secrets
+- `TG_API_ID`
+- `TG_API_HASH`
+- `TG_SESSION_STRING`
+- `ARCHIVE_ACCESS_KEY`
+- `ARCHIVE_SECRET_KEY`

@@ -1,0 +1,16 @@
+services:
+  telegram-archive-sync:
+    build: .
+    container_name: telegram-archive-sync-24x7
+    restart: always
+    env_file:
+      - .env
+    environment:
+      - ENABLE_HEALTH_SERVER=1
+      - PORT=8080
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./state:/app/state
+      - ./catalog:/app/catalog
+      - ./channels.json:/app/channels.json:ro

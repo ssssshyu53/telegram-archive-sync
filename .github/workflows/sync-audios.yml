@@ -1,8 +1,8 @@
-name: Sync Telegram Audios to Archive.org
+name: Sync Telegram Series (Video, Audio, Books) to Archive.org
 
 on:
   schedule:
-    # Runs every 30 minutes (48 runs/day = ~1,440 min/mo, safely under 2,000 min GitHub Free Private limit)
+    # Runs every 30 minutes automatically on GitHub cloud servers
     - cron: "0,30 * * * *"
   workflow_dispatch:
     inputs:
@@ -15,8 +15,8 @@ on:
           - auto
           - latest
           - backfill
-      max_audios_per_channel:
-        description: "Maximum audio files to upload per channel in this run"
+      max_files_per_channel:
+        description: "Maximum files (video/audio/book) to upload per channel per run"
         required: false
         default: "35"
         type: string
@@ -48,7 +48,7 @@ jobs:
       - name: Install dependencies
         run: python -m pip install --upgrade pip && pip install -r requirements.txt
 
-      - name: Run Telegram -> Archive.org sync worker
+      - name: Run Telegram -> Archive.org Unified Series Sync
         env:
           TG_API_ID: ${{ secrets.TG_API_ID }}
           TG_API_HASH: ${{ secrets.TG_API_HASH }}
@@ -56,16 +56,16 @@ jobs:
           ARCHIVE_ACCESS_KEY: ${{ secrets.ARCHIVE_ACCESS_KEY }}
           ARCHIVE_SECRET_KEY: ${{ secrets.ARCHIVE_SECRET_KEY }}
           SYNC_MODE: ${{ github.event.inputs.mode || 'auto' }}
-          MAX_AUDIOS_PER_CHANNEL: ${{ github.event.inputs.max_audios_per_channel || '35' }}
+          MAX_FILES_PER_CHANNEL: ${{ github.event.inputs.max_files_per_channel || '35' }}
           MAX_RUNTIME_SECONDS: "1200"
         run: |
           if [ -z "$TG_SESSION_STRING" ]; then
-            echo "⚠️ TG_SESSION_STRING secret is not configured yet. Add it in Repo Settings -> Secrets -> Actions to start syncing."
+            echo "TG_SESSION_STRING secret is not configured yet."
             exit 0
           fi
           python -m src.sync_worker
 
-      - name: Persist sync state & catalog index
+      - name: Persist sync state & series catalog index
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -74,6 +74,6 @@ jobs:
             echo "No state/catalog changes to commit."
             exit 0
           fi
-          git commit -m "chore(sync): update archive catalog and sync cursors [skip ci]"
+          git commit -m "chore(sync): update series archive catalog and cursors [skip ci]"
           git pull --rebase origin "${{ github.ref_name }}" || true
           git push origin "HEAD:${{ github.ref_name }}"
