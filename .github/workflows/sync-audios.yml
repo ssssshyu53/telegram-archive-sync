@@ -2,8 +2,8 @@ name: Sync Telegram Series (Video, Audio, Books) to Archive.org
 
 on:
   schedule:
-    # Runs every 30 minutes automatically on GitHub cloud servers
-    - cron: "0,30 * * * *"
+    # Public repo has unlimited standard minutes: run continuously every 15 minutes
+    - cron: "*/15 * * * *"
   workflow_dispatch:
     inputs:
       mode:
@@ -31,7 +31,7 @@ concurrency:
 jobs:
   sync:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
 
     steps:
       - name: Checkout repository
@@ -57,7 +57,7 @@ jobs:
           ARCHIVE_SECRET_KEY: ${{ secrets.ARCHIVE_SECRET_KEY }}
           SYNC_MODE: ${{ github.event.inputs.mode || 'auto' }}
           MAX_FILES_PER_CHANNEL: ${{ github.event.inputs.max_files_per_channel || '35' }}
-          MAX_RUNTIME_SECONDS: "1200"
+          MAX_RUNTIME_SECONDS: "1500"
         run: |
           if [ -z "$TG_SESSION_STRING" ]; then
             echo "TG_SESSION_STRING secret is not configured yet."

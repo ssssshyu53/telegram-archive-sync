@@ -48,6 +48,10 @@ class ArchiveOrgUploader:
         self.secret_key = (secret_key or os.environ.get("ARCHIVE_SECRET_KEY", "")).strip()
         self._item_files_cache: Dict[str, Set[str]] = {}
         self._item_meta_cache: Dict[str, dict] = {}
+        self.new_buckets_created: int = 0
+        self._bucket_window_start: float = time.monotonic()
+        self.max_new_buckets_per_window = max(1, int(os.environ.get("MAX_NEW_BUCKETS_PER_RUN", "6")))
+        self.upload_delay_sec = max(0.0, float(os.environ.get("ARCHIVE_UPLOAD_DELAY_SEC", "3.0")))
         if not self.access_key or not self.secret_key:
             raise RuntimeError("Missing ARCHIVE_ACCESS_KEY or ARCHIVE_SECRET_KEY")
 
@@ -102,6 +106,27 @@ class ArchiveOrgUploader:
                 "error": None,
             }
 
+        # Reset bucket creation window every 30 min (supports both 24/7 daemon & batch runs)
+        if time.monotonic() - self._bucket_window_start > 1800:
+            self.new_buckets_created = 0
+            self._bucket_window_start = time.monotonic()
+
+        is_new_bucket = not bool(self._item_meta_cache.get(item_id))
+        if is_new_bucket:
+            if self.new_buckets_created >= self.max_new_buckets_per_window:
+                return {
+                    "success": False,
+                    "url": "",
+                    "details_url": f"https://archive.org/details/{item_id}",
+                    "skipped_existing": False,
+                    "rate_limited": True,
+                    "error": "New bucket creation paused to avoid Archive.org SlowDown anti-spam",
+                }
+            if self.new_buckets_created > 0:
+                time.sleep(10)
+        elif self.upload_delay_sec > 0:
+            time.sleep(self.upload_delay_sec)
+
         mediatype, collection = ARCHIVE_DEFAULTS_BY_KIND.get(media_kind, ("audio", "opensource_audio"))
         headers = {
             "Authorization": f"LOW {self.access_key}:{self.secret_key}",
@@ -118,12 +143,16 @@ class ArchiveOrgUploader:
         }
 
         last_err = ""
+        rate_limited = False
         for attempt in range(1, max_retries + 1):
             try:
                 with open(local_path, "rb") as fh:
                     resp = requests.put(s3_url, data=fh, headers=headers, timeout=1200)
                 if resp.status_code in (200, 201):
                     existing.add(remote_filename)
+                    if is_new_bucket:
+                        self.new_buckets_created += 1
+                        self._item_meta_cache.setdefault(item_id, {})["title"] = meta.get("item_title", item_id)
                     return {
                         "success": True,
                         "url": download_url,
@@ -132,8 +161,14 @@ class ArchiveOrgUploader:
                         "error": None,
                     }
                 last_err = f"HTTP {resp.status_code}: {resp.text[:240]}"
+                if "SlowDown" in resp.text or "spam" in resp.text.lower():
+                    rate_limited = True
+                    if attempt >= 2:
+                        break
+                    time.sleep(45 * attempt)
+                    continue
                 if resp.status_code in (429, 500, 502, 503, 504):
-                    time.sleep(min(60, 10 * attempt))
+                    time.sleep(min(60, 15 * attempt))
                     continue
                 break
             except Exception as exc:
@@ -145,6 +180,7 @@ class ArchiveOrgUploader:
             "url": "",
             "details_url": f"https://archive.org/details/{item_id}",
             "skipped_existing": False,
+            "rate_limited": rate_limited,
             "error": last_err,
         }
 

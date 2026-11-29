@@ -436,7 +436,8 @@ class SeriesResolver:
                 r"\s*[-–—:]?\s*(?:المجلس|الدرس|الحلقة|الحلقه|حديث|رقم|ج)\s*\d+.*$",
                 "",
                 cand_title,
-            ).strip(" -–—:،")
+            )
+            cand_title = re.sub(r"\s+\d+(?:\s*[-–—]\s*\d+)?$", "", cand_title).strip(" -–—:،")
             if len(_topic_tokens(cand_title)) >= 2:
                 return self._register_or_get(cand_title)
 

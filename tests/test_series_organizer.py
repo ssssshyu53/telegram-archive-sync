@@ -153,6 +153,14 @@ def test_classification_and_unified_series():
     assert s_aud2["archive_item"] == s_vid["archive_item"]
     assert p_aud2["episode_number"] == 3
 
+    # 6. Trailing range/number series titles normalize cleanly ("سورة الحديد 1-6" -> "سورة الحديد")
+    h1 = FakeMsg(401, message="سورة الحديد 1-6", audio=True, document=FakeDoc("audio/mpeg", 1_000_000, []))
+    h2 = FakeMsg(402, message="سورة الحديد 7-11", audio=True, document=FakeDoc("audio/mpeg", 1_000_000, []))
+    sh1 = resolver.resolve(parse_media_metadata(h1, "audio"), h1.date)
+    sh2 = resolver.resolve(parse_media_metadata(h2, "audio"), h2.date)
+    assert sh1["archive_item"] == sh2["archive_item"]
+    assert sh1["series_title"] == "سورة الحديد"
+
     print("ALL SERIES ORGANIZER TESTS PASSED! Series item:", s_vid["archive_item"])
 
 
